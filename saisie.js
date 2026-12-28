@@ -184,6 +184,14 @@ const formCompte = () => `<form id="cnx" class="grille" novalidate>${champ('emai
 const blocInstalle = () => window.INSTALLE?.fait() ? '' : `<section class="bloc"><h2>Installer l’application</h2>${window.INSTALLE?.pret() ? `<div class="puces"><button type="button" class="puce" id="inst">${ic(I.plus)}Installer sur ${ordi()}</button></div>` : `<p>${petit() ? 'Dans Chrome, ouvre le menu en haut à droite, puis « Ajouter à l’écran d’accueil ».' : 'Dans Chrome ou Edge, utilise l’icône d’installation à droite de la barre d’adresse.'}</p>`}</section>`;
 const pageCompte = () => ({ l: 560, plein: 1, fige: 1, html: etat.mode === 'visiteur' ? `${haut([['Monde', '#/'], ['Connexion']], '#/')}<h1>Se connecter</h1><p>Pour retrouver tes domaines, tes vins et ta cave sur tous tes appareils.</p>${formCompte()}`
   : `${haut([['Monde', '#/'], ['Mon compte']], '#/')}<h1>Mon compte</h1><p class="mut" id="qui"></p><p id="esync" role="status"><b>${ditSync()}</b></p>${etat.sync === 'connexion' ? formCompte() : '<div class="puces"><button type="button" class="puce" id="resync">Synchroniser maintenant</button></div>'}${blocInstalle()}<section class="bloc"><h2>Changer d’appareil</h2><p>Se déconnecter efface les fiches de cet appareil. Elles restent dans ton compte.</p><div class="puces"><button type="button" class="puce" id="deco">Se déconnecter</button></div></section>` });
+const pageInvite = code => ({ l: 560, plein: 1, fige: 1, html: etat.mode !== 'visiteur' ? `${haut([['Monde', '#/'], ['Invitation']], '#/')}<h1>Tu as déjà un compte ici</h1><p>Ce lien sert à créer un nouveau compte. Le tien est déjà ouvert sur cet appareil.</p><div class="puces"><a class="puce fort" href="#/">Voir la carte</a></div>`
+  : `${haut([['Monde', '#/'], ['Invitation']], '#/')}<h1>Bienvenue dans Nos vignobles</h1><p>Crée ton compte pour noter tes domaines, tes vins et ta cave. Les autres invités ne voient pas tes fiches. La personne qui t’invite gère la base de données et peut techniquement y accéder.</p><form id="insc" class="grille" novalidate data-code="${/^[A-Za-z0-9]{8,64}$/.test(code || '') ? code : ''}">${champ('email', 'Adresse e-mail', '', { t: 'email', large: 1 }).replace('autocomplete="off"', 'autocomplete="username"')}${champ('mdp', 'Mot de passe, 10 caractères au moins', '', { t: 'password', large: 1 }).replace('autocomplete="off"', 'autocomplete="new-password"')}<label class="case large"><input type="checkbox" id="voir">Afficher le mot de passe</label><p class="large mut">Garde bien ce mot de passe : l’application n’envoie pas d’e-mail pour le retrouver.</p><p class="err large" id="e-insc" role="alert" hidden></p><div class="puces large"><button type="submit" class="puce fort">Créer mon compte</button><a class="puce" href="#/compte">J’ai déjà un compte</a></div></form>` });
+const brancheInvite = () => {
+  const f = $('#insc'); $('#voir').onchange = e => { $('#f-mdp').type = e.target.checked ? 'text' : 'password'; };
+  f.onsubmit = async e => { e.preventDefault(); const m = $('#f-email').value.trim(), p = $('#f-mdp').value, x = $('#e-insc'), b = $('[type=submit]', f), non = t => { x.textContent = t; x.hidden = false; b.disabled = false; b.textContent = 'Créer mon compte'; }; x.hidden = true;
+    if (!f.dataset.code) return non('Ce lien d’invitation est incomplet. Demande qu’on te le renvoie.'); if (!/^\S+@\S+\.\S+$/.test(m)) return non('Vérifie ton adresse e-mail.'); if (p.length < 10) return non('Choisis un mot de passe d’au moins 10 caractères.'); b.disabled = true; b.textContent = 'Création du compte';
+    try { await D.inscrit(m, p, f.dataset.code); dit('Compte créé'); location.replace('#/'); } catch (er) { console.warn('Inscription', er?.code || er?.name); non(er.clair || (/invitation/.test(er.message) ? 'Cette invitation n’est plus valable. Demande un nouveau lien.' : er.code === 'user_already_exists' ? 'Un compte existe déjà avec cette adresse. Utilise « J’ai déjà un compte ».' : er.code === 'weak_password' ? 'Ce mot de passe est trop facile à deviner. Choisis-en un autre.' : er.code === 'signup_disabled' ? 'Les inscriptions sont fermées pour le moment.' : er.code === 'over_request_rate_limit' ? 'Trop d’essais. Attends quelques minutes.' : er.code === 'delai' || /fetch|network/i.test(er.message + er.name) ? 'Pas de réponse. Vérifie ta connexion internet, puis réessaie.' : 'Le compte n’a pas pu être créé. Réessaie dans un instant.')); } };
+};
 const brancheCompte = () => {
   const f = $('#cnx'), on = (id, x) => { if ($(id)) $(id).onclick = x; };
   if (f) { $('#voir').onchange = e => { $('#f-mdp').type = e.target.checked ? 'text' : 'password'; };
@@ -208,6 +216,7 @@ const brancheSauve = () => {
 
 // ---------- branchement
 const page = (...r) => {
+  if (r[0] === 'invitation') return window.NUAGE?.url ? pageInvite(r[1]) : pageSauve();
   if (r[0] === 'compte') return window.NUAGE?.url ? pageCompte() : pageSauve();
   if (r[0] === 'sauvegarde') return etat.mode === 'visiteur' ? pageCompte() : pageSauve();
   if (!etat.pret) return indispo();
@@ -227,5 +236,5 @@ const bloque = () => {
   return true;
 };
 addEventListener('beforeunload', e => { if (E?.sale) e.preventDefault(); });
-return { page, branche: () => $('#cnx') || $('#esync') ? brancheCompte() : $('#form') ? branche() : brancheSauve(), ditSync, brancheVin, bloque, etoiles, coeur, photosVin, stockVin, degVin, dit, I2: { MOD, APP } };
+return { page, branche: () => $('#insc') ? brancheInvite() : $('#cnx') || $('#esync') ? brancheCompte() : $('#form') ? branche() : $('#exp') ? brancheSauve() : 0, ditSync, brancheVin, bloque, etoiles, coeur, photosVin, stockVin, degVin, dit, I2: { MOD, APP } };
 };

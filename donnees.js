@@ -109,8 +109,15 @@ const compte = async uid => {
 };
 const nuage = async () => {
   C = window.supabase.createClient(window.NUAGE.url, window.NUAGE.cle, { auth: { storageKey: 'nv-session', detectSessionInUrl: false } });
+  // la base a changé d'adresse : on repart d'une connexion neuve, sans toucher au rangement précédent
+  const av = localStorage.getItem('nv-projet'); if (av !== window.NUAGE.url) { if (av || localStorage.getItem('nv-uid')) for (const k of ['nv-uid', 'nv-session']) localStorage.removeItem(k); localStorage.setItem('nv-projet', window.NUAGE.url); }
   const uid = localStorage.getItem('nv-uid'); if (uid) return compte(uid);
   etat.mode = 'visiteur'; ok(); previens();
+};
+const inscrit = async (email, password, code) => {
+  const { data, error } = await delai(C.auth.signUp({ email, password, options: { data: { code } } }), 30); if (error) throw error;
+  if (!data.session) throw Object.assign(new Error('session'), { clair: 'Le compte est créé, mais la connexion n’a pas suivi. Va sur la page Connexion.' });
+  localStorage.setItem('nv-uid', data.user.id); navigator.storage?.persist?.(); await compte(data.user.id);
 };
 const connecte = async (email, password) => {
   const { data, error } = await delai(C.auth.signInWithPassword({ email, password }), 30); if (error) throw error;
@@ -194,5 +201,5 @@ const importe = async f => {
   }
   previens(); return n;
 };
-return { DOM, VIN, etat, prete, ecrit, message, reduit, montre, exporte, importe, nid, photo: b => delai(R.photo(b), 60), ote: id => R.ote(id).catch(() => {}), place: () => R?.place?.(), sur: f => ecoute.add(f), suit: f => suivi.add(f), connecte, deconnecte, relance: () => sync(), qui: async () => (await C?.auth.getSession())?.data?.session?.user.email || '', modifiees: () => Object.values(sauve).reduce((a, o) => a + Object.keys(o).length, 0) };
+return { DOM, VIN, etat, prete, ecrit, message, reduit, montre, exporte, importe, nid, photo: b => delai(R.photo(b), 60), ote: id => R.ote(id).catch(() => {}), place: () => R?.place?.(), sur: f => ecoute.add(f), suit: f => suivi.add(f), connecte, inscrit, deconnecte, relance: () => sync(), qui: async () => (await C?.auth.getSession())?.data?.session?.user.email || '', modifiees: () => Object.values(sauve).reduce((a, o) => a + Object.keys(o).length, 0) };
 })();

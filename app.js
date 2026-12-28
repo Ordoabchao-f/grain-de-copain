@@ -78,7 +78,7 @@ const pages = {
   accueil() {
     const urg = CAVE().filter(v => /passe|vite/.test(statut(v))), ps = [...new Set(DOM.map(d => d.p))].sort((a, b) => DOM.filter(d => d.p === b).length - DOM.filter(d => d.p === a).length);
     const autres = Object.keys(PAYS).filter(p => !ps.includes(p)).sort((a, b) => PAYS[a].n.localeCompare(PAYS[b].n, 'fr'));
-    return { l: 400, html: `<h1>Nos vignobles</h1><div class="haut">${champ('q', 'Domaine, vin, village, région')}</div><div id="res" class="bloc" style="gap:20px">${{ visiteur: `<a class="alerte" href="#/compte"><span>Se connecter pour retrouver mes domaines et ma cave</span>${chev}</a>`, nuage: !DOM.length ? `<section class="avis bloc"><h2>Ton compte est vide</h2><p>Reprends ta copie de sauvegarde, ou ajoute un premier vin.</p><div class="puces"><a class="puce fort" href="#/sauvegarde">Reprendre une copie</a></div></section>` : D.etat.sync === 'connexion' ? `<a class="alerte" href="#/compte"><span>Reconnecte-toi pour synchroniser tes fiches</span>${chev}</a>` : '' }[D.etat.mode] || ''}
+    return { l: 400, html: `<h1>Nos vignobles</h1><div class="haut">${champ('q', 'Domaine, vin, village, région')}</div><div id="res" class="bloc" style="gap:20px">${{ visiteur: `<a class="alerte" href="#/compte"><span>Se connecter pour retrouver mes domaines et ma cave</span>${chev}</a>`, nuage: !DOM.length ? `<section class="avis bloc"><h2>Ton compte est vide</h2><p>Commence par un vin que tu as aimé, ou reprends une copie de sauvegarde.</p><div class="puces"><a class="puce fort" href="#/ajouter">Ajouter un vin</a><a class="puce" href="#/sauvegarde">Reprendre une copie</a></div></section>` : D.etat.sync === 'connexion' ? `<a class="alerte" href="#/compte"><span>Reconnecte-toi pour synchroniser tes fiches</span>${chev}</a>` : '' }[D.etat.mode] || ''}
       <div class="lignes">${ps.map(p => `<a class="ligne" href="${lien.pays(p)}"><span><b>${PAYS[p].n}</b></span><span class="mut">${pl(DOM.filter(d => d.p === p).length, 'domaine')}</span>${chev}</a>`).join('')}</div>
       ${urg.length ? `<a class="alerte" href="#/cave">${ic(I.bot, 24)}<span>${pl(btl(urg), 'bouteille')} à ouvrir sans tarder</span>${chev}</a>` : ''}
       <a class="ligne" href="#/top" style="border-top:1px solid var(--line)"><span><b>Les 10 plus grands producteurs</b><small>Classement mondial 2025</small></span>${chev}</a>
@@ -138,7 +138,7 @@ const pages = {
       <section class="bloc"><h2>Dans ma cave</h2>${S2.stockVin(v)}${v.q ? `<p>${maj1(STX[s])}.</p>${s === 'fixer' ? '' : annees().replace('<i></i>', '')}<div style="--now:${NOW}%;display:flex">${axe(v)}</div>${v.z != null ? `<p class="mut pt">${v.e ? 'Période de garde estimée.' : 'Période de garde tirée de mes notes de dégustation.'}</p>` : ''}` : ''}</section>
       ${v.verif ? `<p style="color:var(--warn);font-weight:600">${esc(v.verif)}</p>` : ''}</div></div>${S2.degVin(v)}` };
   },
-  ajouter: (...r) => S2.page('ajouter', ...r), modifier: (...r) => S2.page('modifier', ...r) || pages.accueil(), ouvrir: (...r) => S2.page('ouvrir', ...r) || pages.cave(), sauvegarde: () => S2.page('sauvegarde'), compte: () => S2.page('compte'),
+  ajouter: (...r) => S2.page('ajouter', ...r), modifier: (...r) => S2.page('modifier', ...r) || pages.accueil(), ouvrir: (...r) => S2.page('ouvrir', ...r) || pages.cave(), sauvegarde: () => S2.page('sauvegarde'), compte: () => S2.page('compte'), invitation: c => S2.page('invitation', c),
   cave() {
     if (D.etat.mode === 'visiteur') return S2.page('compte');
     const regs = [...new Set(CAVE().map(v => v.d.r))]; if (F.r && !regs.includes(F.r)) F.r = '';
@@ -339,7 +339,7 @@ const placer = (x, z, nom) => new Promise(fini => {
 });
 // ---------- navigation
 let premier = true;
-const FORM = new Set(['compte', 'ajouter', 'modifier', 'ouvrir', 'sauvegarde']);
+const FORM = new Set(['compte', 'invitation', 'ajouter', 'modifier', 'ouvrir', 'sauvegarde']);
 const affiche = doux => {
   doux = doux === true; if (!doux && S2.bloque()) return;
   const r = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch { return x; } }), nom = pages[r[0]] ? r[0] : 'accueil', avant = courant;
@@ -369,7 +369,7 @@ addEventListener('installable', () => { if (courant.route === 'compte') affiche(
 D.suit(() => { if ($('#petitsync')) $('#petitsync').textContent = S2.ditSync(); if (courant.route === 'compte' && !$('#cnx')) affiche(true); else if (courant.route === 'accueil' && D.etat.sync === 'connexion' && !$('#q')?.value) affiche(true); });
 D.sur(() => { // une fiche a changé, ici ou sur un autre appareil
   if (sec?.actif()) sec.maj(); map?.refaire();
-  if (FORM.has(courant.route)) { if (!$('#form') && !$('#cnx') && !/sauvegarde|compte/.test(courant.route)) affiche(); else if (courant.route === 'compte' && !$('#cnx')) affiche(true); else if (courant.route === 'sauvegarde' && !$('#exp') && !$('#cnx')) affiche(true); return; }
+  if (FORM.has(courant.route)) { if (!$('#form') && !$('#cnx') && !/sauvegarde|compte|invitation/.test(courant.route)) affiche(); else if (courant.route === 'compte' && !$('#cnx')) affiche(true); else if (courant.route === 'sauvegarde' && !$('#exp') && !$('#cnx')) affiche(true); return; }
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName) && $('#panneau').contains(document.activeElement)) return;
   affiche(true);
 });
