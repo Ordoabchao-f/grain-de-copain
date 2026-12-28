@@ -1,4 +1,6 @@
-# In vino amicitia
+# Grain de copain
+
+Savoir boire avec un grain de copain.
 
 Carte des vignobles, fiches de domaines et cave, à installer sur téléphone ou ordinateur. Les fiches personnelles ne sont pas dans ce dépôt.
 

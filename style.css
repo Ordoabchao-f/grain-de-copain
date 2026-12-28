@@ -191,3 +191,5 @@ body.place #panneau,body.place #nav,body.place #zg,body.place .carteleg{visibili
 textarea{font:inherit;color:inherit}#avis{pointer-events:none}body.place #avis{visibility:hidden}
 @media (max-width:760px){#avis{bottom:auto;top:12px;transform:translate(-50%,-20px)}#avis.vu{transform:translate(-50%,0)}.fvin>.galerie:not(:has(.vues)){order:2}.fvin>.galerie .trou{display:none}}
 .suppr{color:var(--late)}
+
+.devise { margin: 4px 0 0; color: var(--mut, #4a5c60); font-size: 1.0625rem; }

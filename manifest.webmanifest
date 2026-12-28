@@ -1,8 +1,8 @@
 {
  "id": "./",
- "name": "In vino amicitia",
- "short_name": "Amicitia",
- "description": "Carte des vignobles, domaines et cave",
+ "name": "Grain de copain",
+ "short_name": "Grain de copain",
+ "description": "Savoir boire avec un grain de copain : carte des vignobles, domaines et cave",
  "lang": "fr",
  "start_url": "./",
  "scope": "./",
