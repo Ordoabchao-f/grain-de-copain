@@ -5,6 +5,7 @@ const ev = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&
 const ET = '<path d="M12 4l2.500 5.200 5.700.7-4.200 3.900 1.100 5.700L12 16.700 6.900 19.500 8 13.800 3.800 9.900l5.700-.7z"/>', CO = '<path d="M12 19.500S4.500 15 4.500 9.600A3.900 3.900 0 0 1 12 8a3.900 3.900 0 0 1 7.500 1.600C19.500 15 12 19.500 12 19.500z"/>';
 const APP = '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>', IMG = '<path d="M4 5h16v14H4z"/><path d="M4 16l5-5 4 4 3-3 4 4"/>', MOD = '<path d="M4 20l1-4L16 5l3 3L8 19z"/>';
 const plein = s => s.replace('/>', ' fill="currentColor"/>');
+const de = n => (/^[aeiouyhàâéèêëîïôûœ]/i.test(n) ? 'd’' : 'de ') + n;
 const jour = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const quand = j => /^\d{4}-\d\d-\d\d$/.test(j) ? new Date(j + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const PH = ['Étiquette', 'Dos', 'Autre'], OU = ['Au domaine', 'Au restaurant', 'Entre amis', 'Chez moi'], AUTRE = 'Autre région';
@@ -25,7 +26,7 @@ const liste = (nom, lab, v, opts) => `<div class="c"><label for="f-${nom}">${lab
 const opt = (v, l, x) => `<option value="${ev(v)}" ${v === x ? 'selected' : ''}>${ev(l)}</option>`;
 const choix = (nom, leg, l, v) => `<fieldset class="c large"><legend>${leg}</legend><div class="puces">${l.map(([k, n, d]) => `<label class="puce rad"><input type="radio" name="${nom}" value="${ev(k)}" ${k === v ? 'checked' : ''}>${d || ''}${n}</label>`).join('')}</div></fieldset>`;
 const noter = (nk, k, nc, c) => `<fieldset class="c large"><legend>Ma note</legend><div class="note"><div class="ets" data-k="${k}">${[1, 2, 3, 4, 5].map(i => `<label><input type="radio" name="${nk}" value="${i}" aria-label="${i} sur 5" ${i === k ? 'checked' : ''}>${ic(ET, 28)}</label>`).join('')}</div><b class="nk">${k ? k + '/5' : 'Sans note'}</b>${nc ? `<label class="puce rad"><input type="checkbox" name="${nc}" ${c ? 'checked' : ''}>${ic(CO, 18)}Coup de cœur</label>` : ''}</div></fieldset>`;
-const compteur = (q, lab) => `<div class="cpt" role="group" aria-label="${lab}"><button type="button" class="rond" id="q-" aria-label="Une bouteille de moins" ${q < 1 ? 'disabled' : ''}>${ic(I.moins)}</button><b aria-live="polite">${q}</b><button type="button" class="rond" id="q+" aria-label="Une bouteille de plus">${ic(I.plus)}</button><span>${q > 1 ? 'bouteilles' : 'bouteille'}</span></div>`;
+const compteur = (q, lab, min = 0) => `<div class="cpt" role="group" aria-label="${lab}"><button type="button" class="rond" id="q-" aria-label="Une bouteille de moins" ${q <= min ? 'disabled' : ''}>${ic(I.moins)}</button><b aria-live="polite">${q}</b><button type="button" class="rond" id="q+" aria-label="Une bouteille de plus">${ic(I.plus)}</button><span>${q > 1 ? 'bouteilles' : 'bouteille'}</span></div>`;
 const boutonsPhoto = () => `<div class="bph"><label class="puce fort tactile">${ic(APP)}Prendre une photo<input type="file" accept="image/*" capture="environment" class="fic"></label><label class="puce">${ic(IMG)}Choisir une image<input type="file" accept="image/*" class="fic"></label></div>`;
 
 // ---------- où placer un domaine : village connu, sinon centre de la région
@@ -60,12 +61,13 @@ const etapes = () => {
   const M = E.mode;
   if (M === 'domaine') return [['Le domaine', blocDomaine()], ['Mon avis', noter('dk', E.dk) + champ('davis', 'Commentaire', E.davis, { t: 'zone', ph: 'Accueil, vins, à refaire ou pas', large: 1 })]];
   const vin = champ('n', 'Vin', E.n, { ph: 'Ex. Pommard Les Tavannes', large: 1 }) + `<div class="c large"><label for="f-d">Domaine</label><select id="f-d" name="d">${opt('', 'Choisir', E.d)}${opt('+', 'Nouveau domaine', E.d)}${[...new Set(DOM.map(d => d.r))].map(r => `<optgroup label="${ev(r)}">${DOM.filter(d => d.r === r).sort((a, b) => a.n.localeCompare(b.n, 'fr')).map(d => opt(d.id, d.n, E.d)).join('')}</optgroup>`).join('')}</select></div>` + (E.d === '+' ? `<div class="sousform large">${blocDomaine()}</div>` : '') + types() + champ('m', 'Millésime', E.m, { ph: '2023', aide: 'Vide si tu ne sais pas.' });
-  const stock = `<div class="c"><span class="lab">Dans ma cave</span>${compteur(E.q, 'Bouteilles en cave')}</div>`, prix = champ('px', 'Prix en euros', E.px, { num: 1, ph: 'Facultatif' });
+  const stock = `<div class="c"><span class="lab">Dans ma cave</span>${compteur(E.q, 'Bouteilles en cave', E.neuf ? 1 : 0)}</div>`, prix = champ('px', 'Prix en euros', E.px, { num: 1, ph: 'Facultatif' });
   if (M === 'vin') return [['L’étiquette', tuiles()], ['Le vin', vin + stock + prix + garde() + (E.v.verif ? champ('verif', 'Point à vérifier', E.verif, { aide: 'Efface ce texte quand c’est réglé.', large: 1 }) : '')], ['Mon avis', avisVin()]];
   if (M === 'cave') return [['L’étiquette', tuiles()], ['Le vin', vin], ['La garde', stock + prix + garde() + noter('k', E.k, 'c', E.c) + champ('note', 'Commentaire', E.note, { t: 'zone', ph: 'Facultatif', large: 1 })]];
   return [['L’étiquette', tuiles()], ['Le vin', vin + prix], ['Mon avis', avisVin()]];
 };
-const MODES = [['gouter', 'Un vin goûté'], ['cave', 'Des bouteilles'], ['domaine', 'Un domaine']];
+const VERRE = '<path d="M7 3h10c1 6-1 10-5 10S6 9 7 3zM12 13v8M8 21h8M7 7h10"/>';
+const MODES = [['cave', 'Dans ma cave', 'J’ai des bouteilles à garder', I.bot], ['gouter', 'Vin testé', 'Je note juste mon avis', VERRE], ['domaine', 'Ajouter seulement un domaine']];
 const ouSauve = () => etat.mode === 'local' ? `<p class="mut pt">Enregistré sur ${ordi()} seulement. <a href="#/sauvegarde">Copie de sauvegarde</a></p>` : '';
 const retour = () => E.neuf ? '#/' : E.mode === 'vin' ? lien.vin(E.v) : lien.dom(E.dd);
 const indispo = () => etat.mode === 'visiteur' ? pageCompte() : ({ l: 560, plein: 1, fige: 1, html: `${haut([['Ajouter']], '#/')}<h1>${etat.mode === 'attente' ? 'Ouverture de tes fiches' : 'Ajout impossible ici'}</h1><p>${etat.mode === 'attente' ? (etat.lent ? 'Tes fiches enregistrées ne répondent pas encore. Vérifie ta connexion, l’écran s’ouvrira tout seul.' : 'Encore un instant.') : 'Cette fenêtre ne permet pas d’enregistrer. Ouvre l’application dans Chrome ou Edge, ou depuis ton lien Claude en étant connecté à ton compte.'}</p>` });
@@ -74,7 +76,7 @@ const formulaire = () => {
   return { l: 760, plein: 1, fige: 1, p: E.dd?.p || E.v?.d.p, html: `${haut([[E.neuf ? 'Ajouter' : 'Modifier']], retour())}
     <form id="form" novalidate class="${pas3 ? 'pas' : ''}" data-e="${E.etape}"><h1 class="${pas3 ? 'grand' : ''}">${E.neuf ? 'Que veux-tu ajouter ?' : esc(E.mode === 'vin' ? E.v.n : E.dd.n)}</h1>
     ${pas3 ? `<div class="et3"><p>Étape ${E.etape} sur ${n}</p><h1>${E.etape === 1 ? 'Que veux-tu ajouter ?' : S[E.etape - 1][0]}</h1></div>` : ''}
-    ${E.neuf ? `<div class="puces modes" role="group" aria-label="Que veux-tu ajouter ?">${MODES.map(([k, t]) => `<button type="button" class="puce" data-mode="${k}" aria-pressed="${E.mode === k}">${t}</button>`).join('')}</div>` : ''}
+    ${E.neuf ? `<div class="puces modes" role="group" aria-label="Que veux-tu ajouter ?">${MODES.map(([k, t, x, d]) => x ? `<button type="button" class="carte2" data-mode="${k}" aria-pressed="${E.mode === k}">${ic(d, 28)}<span><b>${t}</b><small>${x}</small></span><i aria-hidden="true">${E.mode === k ? ic('<path d="M5 12l5 5L19 7"/>', 16) : ''}</i></button>` : `<button type="button" class="puce" data-mode="${k}" aria-pressed="${E.mode === k}">${t}</button>`).join('')}</div>` : ''}
     <div class="sections">${S.map(([t, x], i) => `<section data-s="${i + 1}"><h2>${t}</h2><div class="grille">${x}</div></section>`).join('')}</div>
     ${!E.neuf ? `<div><button type="button" class="puce suppr">${E.mode === 'vin' ? 'Supprimer ce vin' : 'Supprimer ce domaine'}</button></div>` : ''}
     <p class="err" id="e-form" role="alert" hidden></p>
@@ -96,8 +98,8 @@ const branche = () => {
   f.onchange = e => { saisit(e); const n = e.target.name; if (n === 'd') { refait(E.d === '+' ? '#f-dn' : '#f-d'); } if (n === 'dp') { E.dr = ''; if (!E.neuf || E.main) { E.main = false; E.dx = null; } refait('#f-dr'); } if (/^d[rv]$/.test(n)) { if (!E.neuf && !E.replace && (E.dv !== E.dd?.v || E.dr !== E.dd?.r)) { E.replace = true; E.main = false; E.dx = null; $('#f-gps').value = ''; } $('#pos').innerHTML = ditPos(); } };
   $$('.fic', f).forEach(i => i.onchange = e => { e.stopPropagation(); prendPhoto(i, b => { const k = E.ph.findIndex(p => !p); if (k < 0) return; E.ph[k] = { blob: b, url: URL.createObjectURL(b) }; E.sale = true; refait(); }); });
   $$('[data-ote]', f).forEach(b => b.onclick = () => { const p = E.ph[+b.dataset.ote]; if (p.id) E.ote.push(p.id); if (p.url) URL.revokeObjectURL(p.url); E.ph[+b.dataset.ote] = null; E.sale = true; refait('.bph .puce'); });
-  $$('[data-mode]', f).forEach(b => b.onclick = () => { const s = E.sale; E.mode = b.dataset.mode; E.etape = 1; if (E.mode === 'cave' && !E.q) E.q = 1; E.sale = s; refait(`[data-mode="${E.mode}"]`); });
-  const cp = $('.cpt', f); if (cp) for (const [s, k] of [['-', -1], ['+', 1]]) document.getElementById('q' + s).onclick = () => { met('q', Math.max(0, E.q + k)); $('b', cp).textContent = E.q; $('span', cp).textContent = E.q > 1 ? 'bouteilles' : 'bouteille'; document.getElementById('q-').disabled = !E.q; };
+  $$('[data-mode]', f).forEach(b => b.onclick = () => { const s = E.sale; E.mode = b.dataset.mode; E.etape = 1; E.q = E.mode === 'cave' ? E.q || 1 : 0; E.sale = s; refait(`[data-mode="${E.mode}"]`); });
+  const cp = $('.cpt', f); if (cp) for (const [s, k] of [['-', -1], ['+', 1]]) document.getElementById('q' + s).onclick = () => { const min = E.neuf ? 1 : 0; met('q', Math.max(min, E.q + k)); $('b', cp).textContent = E.q; $('span', cp).textContent = E.q > 1 ? 'bouteilles' : 'bouteille'; document.getElementById('q-').disabled = E.q <= min; };
   const pl2 = $('#placer', f); if (pl2) pl2.onclick = async () => { const p = pos(), x = await placer(p.x, p.main ? 14.5 : p.sur ? 13 : 8.5, E.dn || 'Nouveau domaine'); if (x) { E.dx = x.map(n => Math.round(n * 1e5) / 1e5); E.main = true; E.sale = true; $('#f-gps').value = `${E.dx[1]}, ${E.dx[0]}`; $('#f-gps').removeAttribute('aria-invalid'); $('#e-gps')?.remove(); E.gps = ''; $('#pos').innerHTML = ditPos(); } pl2.focus(); };
   const su = $('.suiv', f); if (su) { su.onclick = () => { if (E.etape === 2 && !verifie()) return; E.etape++; refait('haut'); }; $('.prec', f).onclick = () => { if (E.etape > 1) { E.etape--; refait('haut'); } else location.hash = '#/'; }; }
   const sp = $('.suppr', f); if (sp) sp.onclick = supprime;
@@ -132,7 +134,7 @@ const enregistre = async () => {
       S.ote.forEach(D.ote);
     }
     S.sale = false; E = null;
-    dit(suite(M === 'domaine' ? (S.neuf ? 'Domaine ajouté' : 'Domaine modifié') : S.neuf ? 'Vin ajouté' : 'Vin modifié'));
+    dit(suite(M === 'domaine' ? (S.neuf ? 'Domaine ajouté' : 'Domaine modifié') : S.neuf ? (M === 'cave' ? 'Ajouté à ta cave' : 'Vin testé enregistré') : 'Vin modifié'));
     location.replace(M === 'domaine' ? lien.dom({ id: S.did }) : lien.vin({ i: S.vid }));
   } catch (e) { console.warn(e); if (f.isConnected) { occupe(f, false); const x = $('#e-form'); x.textContent = D.message(e); x.hidden = false; x.scrollIntoView({ block: 'nearest' }); } }
 };
@@ -169,7 +171,7 @@ const photosVin = v => { const l = v.ph.map((id, i) => [id, i]).filter(x => x[0]
 const stockVin = v => `<div class="stock">${compteur(v.q, 'Bouteilles en cave')}</div>`;
 const degVin = v => {
   const un = (d, i) => `<div class="deg"><div class="ligt">${etoiles(d.k)}${coeur(d.c)}</div>${d.note ? `<p>${esc(d.note)}</p>` : ''}<p class="mut pt">${[quand(d.j), d.ou].filter(Boolean).map(esc).join(', ')}${i == null || v.u ? '' : ` <a href="${h(['ouvrir', v.id, String(i)])}">Modifier</a>`}</p></div>`, a = v.ds.map(un).reverse();
-  if (v.k || v.c || v.note) a.push(un(v, null)); return a.length ? `<section class="bloc"><h2>${v.u ? `Les dégustations de ${esc(v.par)}` : 'Mes dégustations'}</h2>${a.join('')}</section>` : '';
+  if (v.k || v.c || v.note) a.push(un(v, null)); return a.length ? `<section class="bloc"><h2>${v.u ? `Les dégustations ${esc(de(v.par))}` : 'Mes dégustations'}</h2>${a.join('')}</section>` : '';
 };
 const brancheVin = id => {
   $$('[data-voir]').forEach(b => b.onclick = () => agrandit(D.TOUT.find(x => x.id === id), +b.dataset.voir));
@@ -238,5 +240,5 @@ const bloque = () => {
   return true;
 };
 addEventListener('beforeunload', e => { if (E?.sale) e.preventDefault(); });
-return { page, branche: () => $('#insc') ? brancheInvite() : $('#cnx') || $('#esync') ? brancheCompte() : $('#form') ? branche() : $('#exp') ? brancheSauve() : 0, ditSync, brancheVin, bloque, etoiles, coeur, photosVin, stockVin, degVin, dit, I2: { MOD, APP } };
+return { page, de, branche: () => $('#insc') ? brancheInvite() : $('#cnx') || $('#esync') ? brancheCompte() : $('#form') ? branche() : $('#exp') ? brancheSauve() : 0, ditSync, brancheVin, bloque, etoiles, coeur, photosVin, stockVin, degVin, dit, I2: { MOD, APP } };
 };

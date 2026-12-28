@@ -193,3 +193,11 @@ textarea{font:inherit;color:inherit}#avis{pointer-events:none}body.place #avis{v
 .suppr{color:var(--late)}
 
 .devise { margin: 4px 0 0; color: var(--mut, #4a5c60); font-size: 1.0625rem; }
+
+/* ajout : dans ma cave ou vin testé ; le choix se voit aussi au rond coché et au cadre épais */
+.carte2{display:flex;align-items:center;gap:14px;flex:1 1 240px;min-height:76px;padding:12px 16px;border:1px solid var(--mut);border-radius:18px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.carte2 span{flex:1}.carte2 b{display:block;font-size:18px}.carte2 small{display:block;font-size:15px;color:var(--mut)}
+.carte2 i{display:grid;place-items:center;flex:none;width:26px;height:26px;border:2px solid var(--mut);border-radius:50%}
+.carte2[aria-pressed=true]{background:var(--soft);border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}.carte2[aria-pressed=true] i{background:var(--acc);border-color:var(--acc);color:#fff}
+.carte2:not([aria-pressed=true]):hover{border-color:var(--ink)}
+@media (max-width:760px){.modes .carte2{flex:1 0 100%}}
