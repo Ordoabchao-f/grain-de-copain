@@ -2,7 +2,7 @@
 // Trois rangements possibles : compte Supabase (application en ligne), page privée Claude, ou ce navigateur (fichier PC).
 window.Donnees = (() => {
 'use strict';
-const base = { domaines: {}, vins: {} }, sauve = { domaines: {}, vins: {} }, DOM = [], VIN = [], ecoute = new Set();
+const base = { domaines: {}, vins: {} }, sauve = { domaines: {}, vins: {} }, DOM = [], VIN = [], CARTE = [], TOUT = [], ecoute = new Set();
 const txt = (x, n = 4000) => x == null ? '' : String(x).slice(0, n), an = x => { const n = parseInt(x, 10); return n >= 1900 && n <= 2150 ? n : null; }, ent = (x, m) => Math.max(0, Math.min(m, Math.round(+x) || 0));
 const idOk = x => typeof x === 'string' && /^[\w-]{1,120}$/.test(x);
 const net = {
@@ -25,11 +25,19 @@ for (const { autres, ...d } of window.DOMAINES || []) {
 }
 (window.VINS || []).forEach(([d, n, t, m, q, a, z, e, note, verif], i) => { base.vins['v' + i] = { ...lire(note), d, n, t, m: m === '?' ? '' : m, q, a, z, e, verif }; });
 
+let copains = [], trouveDom = () => null;
 const compose = () => {
   const tout = c => Object.keys({ ...base[c], ...sauve[c] }).map(id => [id, sauve[c][id] || base[c][id]]).filter(([, o]) => !o.supprime).map(([id, o]) => net[c](o, id));
   DOM.splice(0, DOM.length, ...tout('domaines'));
   const par = Object.fromEntries(DOM.map(d => [d.id, d]));
   VIN.splice(0, VIN.length, ...tout('vins').filter(v => par[v.d]).map(v => ({ ...v, i: v.id, d: par[v.d] })));
+  // les fiches des copains, en lecture seule : un même domaine n'apparaît qu'une fois, avec la mienne d'abord
+  const chef = {}, ref = {}, cle = d => d.p + '|' + d.n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), autres = g => copains.filter(x => x.genre === g && !x.contenu.supprime);
+  const td = DOM.map(d => { const e = { ...d, avec: [] }; chef[cle(d)] ??= e; ref[d.id] = e; return e; });
+  for (const x of autres('domaines')) { const id = `c_${x.u}_${x.id}`, d = { ...net.domaines(x.contenu, id), u: x.u, par: x.nom, avec: [] }, k = cle(d); if (chef[k]) chef[k].avec.push(d); else { chef[k] = d; td.push(d); } ref[id] = chef[k]; }
+  CARTE.splice(0, CARTE.length, ...td);
+  TOUT.splice(0, TOUT.length, ...VIN.map(v => ({ ...v, d: ref[v.d.id] })), ...autres('vins').map(x => { const id = `c_${x.u}_${x.id}`, v = net.vins(x.contenu, id); return { ...v, i: id, q: 0, verif: '', u: x.u, par: x.nom, d: ref[`c_${x.u}_${v.d}`], ph: v.ph.map(p => p ? `c_${x.u}_${p}` : '') }; }).filter(v => v.d));
+  trouveDom = id => ref[id];
 };
 const previens = () => { compose(); ecoute.forEach(f => f()); };
 compose();
@@ -44,7 +52,7 @@ const ouvre = async nom => {
   const B = await new Promise((oui, non) => { const q = indexedDB.open(nom, 2); q.onupgradeneeded = () => { for (const s of ['fiches', 'photos', 'file']) if (!q.result.objectStoreNames.contains(s)) q.result.createObjectStore(s); }; q.onsuccess = () => oui(q.result); q.onerror = () => non(q.error); });
   B.onversionchange = () => B.close();
   const fait = (s, m, f) => new Promise((oui, non) => { const t = B.transaction(s, m), q = f(t.objectStore(s)); t.oncomplete = () => oui(q.result); t.onabort = t.onerror = () => non(t.error || q.error); });
-  const lis = async () => { const [k, v] = await Promise.all([fait('fiches', 'readonly', s => s.getAllKeys()), fait('fiches', 'readonly', s => s.getAll())]); k.forEach((c, i) => { const [col, id] = c.split('/'); if (sauve[col]) sauve[col][id] = v[i]; }); };
+  const lis = async () => { const [k, v] = await Promise.all([fait('fiches', 'readonly', s => s.getAllKeys()), fait('fiches', 'readonly', s => s.getAll())]); k.forEach((c, i) => { if (c === 'copains/tout') { copains = v[i]; return; } const [col, id] = c.split('/'); if (sauve[col]) sauve[col][id] = v[i]; }); };
   await lis();
   // deux onglets ouverts : le second suit le premier
   const bc = window.BroadcastChannel ? new BroadcastChannel(nom) : null; if (bc) bc.onmessage = () => lis().then(previens);
@@ -73,8 +81,16 @@ const compte = async uid => {
     ...L,
     ecrit: async (c, id, o) => { await dedans((f, q) => { f.put(o, c + '/' + id); q.put(o.maj, c + '/' + id); }); bc?.postMessage(1); tire(); },
     photo: async b => { const id = await L.photo(b); await fait('file', 'readwrite', s => s.put('+', 'photos/' + id)); return id; },
-    lit: async id => { const b = await L.lit(id); if (b) return b; const { data, error } = await C.storage.from(BAC).download(`${uid}/${id}.jpg`); if (error) throw error; await fait('photos', 'readwrite', s => s.put(data, id)).catch(() => {}); return data; },
+    lit: async id => { const b = await L.lit(id); if (b) return b; const [, de, ph] = /^c_([0-9a-f-]{36})_(.+)$/.exec(id) || [0, uid, id]; const { data, error } = await C.storage.from(BAC).download(`${de}/${ph}.jpg`); if (error) throw error; await fait('photos', 'readwrite', s => s.put(data, id)).catch(() => {}); return data; },
     ote: async id => { await L.ote(id); await fait('file', 'readwrite', s => s.put('-', 'photos/' + id)); tire(); }
+  };
+  // tout au démarrage, puis seulement ce qui a changé (avec une minute de recouvrement)
+  let repere = null;
+  const recoit = async () => {
+    const recu = []; for (let i = 0; ; i += 1000) { const { data, error } = await delai(C.rpc('fiches_de_tous', { depuis: repere && new Date(Date.parse(repere) - 60000).toISOString() }).order('u').order('genre').order('id').range(i, i + 999), 40); if (error) throw error; recu.push(...data.filter(x => net[x.genre] && idOk(x.id) && x.contenu)); if (data.length < 1000) break; }
+    const M = new Map((repere ? copains : []).map(x => [x.u + x.genre + x.id, x])); for (const x of recu) M.set(x.u + x.genre + x.id, x);
+    const l = [...M.values()], change = JSON.stringify(l) !== JSON.stringify(copains); repere = l.reduce((a, x) => !a || Date.parse(x.vu) > Date.parse(a) ? x.vu : a, repere);
+    if (change) { copains = l; await fait('fiches', 'readwrite', s => s.put(l, 'copains/tout')).catch(() => {}); previens(); }
   };
   const passe = async () => {
     const s = (await delai(C.auth.getSession(), 12)).data?.session, file = await attente();
@@ -96,6 +112,7 @@ const compte = async uid => {
       if (data.length < 1000) break;
     }
     if (neuf) { bc?.postMessage(1); previens(); }
+    await recoit().catch(e => console.warn('Fiches des copains', e));
     if (rate) throw rate; signale('ok', (await attente()).length); if ((await attente()).length) tire();
   };
   let tourne = null, encore = false, t = 0;
@@ -114,8 +131,8 @@ const nuage = async () => {
   const uid = localStorage.getItem('nv-uid'); if (uid) return compte(uid);
   etat.mode = 'visiteur'; ok(); previens();
 };
-const inscrit = async (email, password, code) => {
-  const { data, error } = await delai(C.auth.signUp({ email, password, options: { data: { code } } }), 30); if (error) throw error;
+const inscrit = async (email, password, code, prenom) => {
+  const { data, error } = await delai(C.auth.signUp({ email, password, options: { data: { code, prenom } } }), 30); if (error) throw error;
   if (!data.session) throw Object.assign(new Error('session'), { clair: 'Le compte est créé, mais la connexion n’a pas suivi. Va sur la page Connexion.' });
   localStorage.setItem('nv-uid', data.user.id); navigator.storage?.persist?.(); await compte(data.user.id);
 };
@@ -201,5 +218,5 @@ const importe = async f => {
   }
   previens(); return n;
 };
-return { DOM, VIN, etat, prete, ecrit, message, reduit, montre, exporte, importe, nid, photo: b => delai(R.photo(b), 60), ote: id => R.ote(id).catch(() => {}), place: () => R?.place?.(), sur: f => ecoute.add(f), suit: f => suivi.add(f), connecte, inscrit, deconnecte, relance: () => sync(), qui: async () => (await C?.auth.getSession())?.data?.session?.user.email || '', modifiees: () => Object.values(sauve).reduce((a, o) => a + Object.keys(o).length, 0) };
+return { DOM, VIN, CARTE, TOUT, domaine: id => trouveDom(id), etat, prete, ecrit, message, reduit, montre, exporte, importe, nid, photo: b => delai(R.photo(b), 60), ote: id => R.ote(id).catch(() => {}), place: () => R?.place?.(), sur: f => ecoute.add(f), suit: f => suivi.add(f), connecte, inscrit, deconnecte, relance: () => sync(), qui: async () => { const u = (await C?.auth.getSession())?.data?.session?.user; return { mail: u?.email || '', prenom: u?.user_metadata?.prenom || '' }; }, renomme: async prenom => { const { error } = await delai(C.auth.updateUser({ data: { prenom } }), 25); if (error) throw error; }, modifiees: () => Object.values(sauve).reduce((a, o) => a + Object.keys(o).length, 0) };
 })();
