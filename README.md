@@ -1,4 +1,4 @@
-# Nos vignobles
+# In vino amicitia
 
 Carte des vignobles, fiches de domaines et cave, à installer sur téléphone ou ordinateur. Les fiches personnelles ne sont pas dans ce dépôt.
 
