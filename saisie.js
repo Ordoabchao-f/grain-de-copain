@@ -31,7 +31,7 @@ const boutonsPhoto = () => `<div class="bph"><label class="puce fort tactile">${
 
 // ---------- où placer un domaine : village connu, sinon centre de la région
 const regionsDe = p => p === 'FR' ? Object.keys(REGIONS).sort((a, b) => a.localeCompare(b, 'fr')) : (window.EUROPE?.[p]?.map(r => r.n) || MONDE_R.filter(r => r[0] === p).map(r => r[1]));
-const centre = (p, r) => (p === 'FR' ? REGIONS[r]?.vue : window.EUROPE?.[p]?.find(x => x.n === r)?.x || MONDE_R.find(x => x[0] === p && x[1] === r)?.slice(2, 4)) || PAYS[p].v;
+const centre = (p, r) => (p === 'FR' ? REGIONS[r]?.vue : window.EUROPE?.[p]?.find(x => x.n === r)?.x || (window.MONDE_ANCIEN || MONDE_R).find(x => x[0] === p && x[1] === r)?.slice(2, 4)) || PAYS[p].v;
 const situe = (p, r, v, moi) => {
   const c = centre(p, r), q = norm(v).trim(), pres = x => Math.hypot((x[0] - c[0]) * Math.cos(c[1] * Math.PI / 180), x[1] - c[1]);
   const l = !q ? [] : [...DOM.filter(d => d.p === p && d.id !== moi && norm(d.v).trim() === q).map(d => d.x), ...VILLES.filter(x => norm(x[0]) === q).map(x => [x[1], x[2]]), ...(p === 'FR' ? Object.values(SECTEURS).flat().flatMap(s => [...s.a.filter(a => norm(a[0]) === q).map(a => [a[1], a[2]]), ...(norm(s.n) === q ? [s.x] : [])]) : (window.EUROPE?.[p] || []).flatMap(x => x.a.filter(a => norm(a[0]) === q).map(a => [a[1], a[2]])))].filter(x => pres(x) < 4).sort((a, b) => pres(a) - pres(b));

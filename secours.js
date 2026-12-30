@@ -21,20 +21,20 @@ window.carteSecours = ({ boite, domaines, lienPays, lienRegion, lienDomaine, lie
   const dessine = () => {
     demande = 0; if (!actif || !W) return; const dpr = Math.min(2, devicePixelRatio || 1); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H); zones = []; pris.length = 0;
     x.fillStyle = '#b5dbe0'; x.beginPath(); x.arc(cx(), cy(), Math.min(rayon() * 1.5 * H / Math.sqrt(2.25 * H * H + 3 * H * rayon()), 1e5), 0, 7); x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#5b7f88'; x.stroke();
-    x.lineWidth = .8; for (const f of pays) { if (!cadre(f)) continue; forme(f); const k = codes[f.p.i]; x.fillStyle = v.z > 3.4 ? (k === 'FR' ? '#fff' : '#eeedf3') : k ? (miens.has(k) ? '#5f4699' : '#b7a3df') : '#f6f5fa'; x.fill(); x.strokeStyle = '#6f858c'; x.stroke(); }
-    if (v.z > 3.4) {
+    x.lineWidth = .8; for (const f of pays) { if (!cadre(f)) continue; forme(f); const k = codes[f.p.i]; x.fillStyle = v.z > seuil() ? (k === 'FR' ? '#fff' : '#eeedf3') : k ? (miens.has(k) ? '#5f4699' : '#b7a3df') : '#f6f5fa'; x.fill(); x.strokeStyle = '#6f858c'; x.stroke(); }
+    if (v.z > seuil()) {
       eu ??= prep(zonesEU); for (const f of eu) if (cadre(f)) { forme(f); x.fillStyle = f.p.c; x.globalAlpha = !vif(f.p.p) ? .25 : v.z > 6.4 ? .5 : .85; x.fill(); x.globalAlpha = 1; x.lineWidth = .7; x.strokeStyle = '#16282c'; x.stroke(); }
       if (v.z < 5) for (const f of POINTS.features) { const p = pt(...f.geometry.coordinates), R = REGIONS[f.properties.r]; if (p && R) signe(R.f, R.c, .17 * 2 ** (v.z - 4))(p); }
       else { vignes ??= prep(VIGNES); if (!bouge || v.z > 7) for (const f of vignes) if (cadre(f)) { forme(f); x.fillStyle = f.p.c; x.globalAlpha = vif('FR') ? 1 : .3; x.fill(); x.globalAlpha = 1; if (v.z > 7) { x.lineWidth = .6; x.strokeStyle = '#16282c'; x.stroke(); } } }
     }
     epingles();
-    for (const m of window.MONDE_R || []) if (v.z > 3.4 && vif(m[0])) { const p = pt(m[2], m[3]); if (p) nom(m[1], p, 1, 12.5, null, lienEU(m[0], m[1])); }
-    if (v.z <= 3.4) for (const [k, P] of Object.entries(PAYS)) { const p = pt(...(k === 'US' ? [-119, 38] : k === 'FR' ? [2.4, 45.2] : P.v)); if (p && !dits.has(P.n) && (miens.has(k) || v.z > 1.2)) nom(P.n, p, miens.has(k), 12, null, lienPays(k)); }
+    for (const m of window.MONDE_R || []) if (v.z > seuil() && vif(m[0])) { const p = pt(m[2], m[3]); if (p) nom(m[1], p, 1, 12.5, null, lienEU(m[0], m[1])); }
+    if (v.z <= seuil()) for (const [k, P] of Object.entries(PAYS)) { const p = pt(...(k === 'US' ? [-119, 38] : k === 'FR' ? [2.4, 45.2] : P.v)); if (p && !dits.has(P.n) && (miens.has(k) || v.z > 1.2)) nom(P.n, p, miens.has(k), 12, null, lienPays(k)); }
     else { if (!vif('FR')) ; else if (v.z < 6.3) for (const [n, R] of Object.entries(REGIONS)) { const p = !dits.has(n) && pt(...R.chip); if (p) nom(n, p, 1, 12.5, signe(R.f, R.c, .6), lienRegion(n), 0, [0, 18, -18, 34]); } else for (const [r, l] of Object.entries(SECTEURS)) for (const q of l) { const p = pt(...q.x); if (p) nom(q.n, p, 1, 13, signe('s', q.c, .6), lienRegion(r, q.n), 0, [0, 20, -20, 40]); if (v.z > 9.3) for (const a of q.a) { const b = a[3] <= v.z + .6 && pt(a[1], a[2]); if (b && b[0] > 0 && b[0] < W && b[1] > 0 && b[1] < H) nom(a[0], b, 0, 13, () => {}, lienRegion(r, q.n, a[0])); } }
       for (const [k, L] of Object.entries(EUR)) if (vif(k)) for (const r of L) { const p = pt(...r.x); if (v.z < 8.6 && p && p[0] > -90 && p[0] < W + 90 && p[1] > -20 && p[1] < H + 20) nom(r.n, p, 1, 12.5, signe(r.f, r.c, .6), lienEU(k, r.n), 0, [0, 18, -18]); if (v.z > 6.4) for (const a of r.a) { const b = a[3] <= v.z + .3 && pt(a[1], a[2]); if (b && b[0] > 0 && b[0] < W && b[1] > 0 && b[1] < H) nom(a[0], b, 0, 13, () => {}, lienEU(k, r.n, a[0])); } }
       let n = 0; for (const c of VILLES) { if (c[3] > v.z + .4 || n > 45) break; const p = pt(c[1], c[2]); if (p && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H) { n++; nom(c[0], p, 0, c[3] <= 5 ? 13 : 12); } } }
   };
-  let foc = ''; const vif = k => !foc || foc === k;
+  let foc = ''; const seuil = () => foc && foc !== 'FR' && EUR[foc] ? 1.3 : 3.4; const vif = k => !foc || foc === k;
   const redessine = () => { demande ||= requestAnimationFrame(dessine); };
   const taille = () => { W = boite.clientWidth; H = boite.clientHeight; const d = Math.min(2, devicePixelRatio || 1); cv.width = W * d; cv.height = H * d; redessine(); };
   new ResizeObserver(taille).observe(boite); taille();
